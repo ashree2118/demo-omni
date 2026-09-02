@@ -1,11 +1,16 @@
+import { generateScript } from "@/lib/llm/generate";
+import { resolveGeneratedScript } from "@/lib/llm/resolve";
+import { getSession, setScript } from "@/lib/session/store";
 import { DemoScriptSchema } from "@/types/script";
-import { generateScriptFromDoc } from "@/lib/generate-script";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+export const runtime = "nodejs";
+export const maxDuration = 120;
+
 const RequestBodySchema = z.object({
-  docText: z.string().min(1, "docText is required and must be non-empty"),
-  duration: z.number().positive().optional(),
+  sessionId: z.string().min(1, "sessionId is required"),
+  docText: z.string().optional(),
 });
 
 export async function POST(request: Request) {
@@ -19,22 +24,24 @@ export async function POST(request: Request) {
     );
   }
 
-  const parsedBody = RequestBodySchema.safeParse(body);
-  if (!parsedBody.success) {
+  const parsed = RequestBodySchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json(
-      {
-        error: "Invalid request body.",
-        details: parsedBody.error.flatten(),
-      },
+      { error: "Invalid request body.", details: parsed.error.flatten() },
       { status: 400 },
     );
   }
 
-  const { docText, duration } = parsedBody.data;
+  const session = getSession(parsed.data.sessionId);
+  if (!session) {
+    return NextResponse.json({ error: "Session not found or expired." }, { status: 404 });
+  }
 
   try {
-    const script = await generateScriptFromDoc(docText, duration);
-    return NextResponse.json(script, { status: 200 });
+    const generated = await generateScript(session.crawl.pages, parsed.data.docText);
+    const script = await resolveGeneratedScript(generated, session.crawl);
+    setScript(parsed.data.sessionId, script);
+    return NextResponse.json(DemoScriptSchema.parse(script), { status: 200 });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "An unexpected error occurred.";

@@ -5,7 +5,10 @@ import { fileURLToPath } from "url";
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["192.168.1.59"],
+  ...(process.env.DEV_ORIGIN
+    ? { allowedDevOrigins: [process.env.DEV_ORIGIN] }
+    : {}),
+  serverExternalPackages: ["playwright-core"],
   turbopack: {
     root: projectRoot,
   },

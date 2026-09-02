@@ -1,5 +1,6 @@
 "use client";
 
+import { describeLocator } from "@/lib/locator/describe";
 import type { DemoScript } from "@/types/script";
 import { Copy, Download, FilePlus, Check } from "lucide-react";
 import { useState } from "react";
@@ -30,9 +31,15 @@ function formatScriptAsMarkdown(script: DemoScript): string {
     lines.push(`### Step ${step.stepNumber}: ${step.title}`);
     lines.push("");
     lines.push(`- **Action:** \`${step.actionType}\``);
-    lines.push(`- **Target:** \`${step.targetSelectorOrUrl}\``);
+    if (step.actionType === "navigate") {
+      lines.push(`- **URL:** \`${step.url ?? ""}\``);
+    } else {
+      lines.push(
+        `- **Target:** \`${describeLocator(step.locator)}\` (${step.verification.status})`,
+      );
+    }
     lines.push(`- **Narration:** ${step.agentNarration}`);
-    lines.push(`- **Expected outcome:** ${step.expectedOutcome}`);
+    lines.push(`- **Expected outcome:** ${step.expectedOutcome.text}`);
 
     if (step.anticipatedQnA.length > 0) {
       lines.push("- **Anticipated Q&A:**");
